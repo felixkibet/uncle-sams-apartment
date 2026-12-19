@@ -1,0 +1,184 @@
+
+generator client {
+  provider = "prisma-client"
+  output = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(ADMIN)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("users")
+}
+
+enum Role {
+  ADMIN
+  VIEWER
+}
+
+model Unit {
+  id             String     @id @default(cuid())
+  unitNumber     String     @unique
+  floor          String
+  type           UnitType
+  rentAmount     Decimal    @db.Decimal(10, 2)
+  status         UnitStatus @default(VACANT)
+  waterMeterNo   String?
+  wifiIncluded   Boolean    @default(false)
+  wifiMonthlyFee Decimal    @db.Decimal(10, 2) @default(0)
+  notes          String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  tenants         Tenant[]
+  payments        Payment[]
+  utilityReadings UtilityReading[]
+  invoices        Invoice[]
+
+  @@map("units")
+}
+
+enum UnitType {
+  BEDSITTER
+  ONE_BEDROOM
+  TWO_BEDROOM
+}
+
+enum UnitStatus {
+  VACANT
+  OCCUPIED
+}
+
+model Tenant {
+  id          String       @id @default(cuid())
+  unitId      String
+  unit        Unit         @relation(fields: [unitId], references: [id])
+  fullName    String
+  phone       String
+  email       String?
+  idNumber    String?
+  moveInDate  DateTime
+  moveOutDate DateTime?
+  depositPaid Decimal      @db.Decimal(10, 2) @default(0)
+  status      TenantStatus @default(ACTIVE)
+  notes       String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  payments Payment[]
+  invoices Invoice[]
+
+  @@map("tenants")
+}
+
+enum TenantStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Payment {
+  id           String        @id @default(cuid())
+  tenantId     String
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  unitId       String
+  unit         Unit          @relation(fields: [unitId], references: [id])
+  invoiceId    String?
+  invoice      Invoice?      @relation(fields: [invoiceId], references: [id])
+  amount       Decimal       @db.Decimal(10, 2)
+  paymentDate  DateTime      @default(now())
+  monthCovered String
+  type         PaymentType
+  method       PaymentMethod
+  mpesaRef     String?
+  notes        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@map("payments")
+}
+
+enum PaymentType {
+  RENT
+  WATER
+  WIFI
+  COMBINED
+  DEPOSIT
+  OTHER
+}
+
+enum PaymentMethod {
+  MPESA
+  CASH
+  BANK_TRANSFER
+}
+
+model UtilityReading {
+  id               String   @id @default(cuid())
+  unitId           String
+  unit             Unit     @relation(fields: [unitId], references: [id])
+  readingDate      DateTime
+  month            String
+  waterPrevReading Decimal  @db.Decimal(10, 2)
+  waterCurrReading Decimal  @db.Decimal(10, 2)
+  waterUnitsUsed   Decimal  @db.Decimal(10, 2)
+  waterRatePerUnit Decimal  @db.Decimal(10, 2)
+  waterAmount      Decimal  @db.Decimal(10, 2)
+  wifiCharged      Boolean  @default(false)
+  wifiAmount       Decimal  @db.Decimal(10, 2) @default(0)
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([unitId, month])
+  @@map("utility_readings")
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  invoiceNo   String        @unique
+  tenantId    String
+  tenant      Tenant        @relation(fields: [tenantId], references: [id])
+  unitId      String
+  unit        Unit          @relation(fields: [unitId], references: [id])
+  month       String
+  rentAmount  Decimal       @db.Decimal(10, 2)
+  waterAmount Decimal       @db.Decimal(10, 2) @default(0)
+  wifiAmount  Decimal       @db.Decimal(10, 2) @default(0)
+  otherAmount Decimal       @db.Decimal(10, 2) @default(0)
+  totalAmount Decimal       @db.Decimal(10, 2)
+  dueDate     DateTime
+  status      InvoiceStatus @default(PENDING)
+  notes       String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  payments Payment[]
+
+  @@map("invoices")
+}
+
+enum InvoiceStatus {
+  DRAFT
+  PENDING
+  PARTIAL
+  PAID
+  OVERDUE
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}

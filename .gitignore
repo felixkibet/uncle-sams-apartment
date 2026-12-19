@@ -143,3 +143,7 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Prisma client and Next.js generated files
+app/generated/
+next-env.d.ts
